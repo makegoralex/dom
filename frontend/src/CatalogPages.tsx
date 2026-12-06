@@ -1,3 +1,4 @@
+import { readConsent } from './Legal';
 import React, { ComponentType, FormEvent, useEffect, useMemo, useState } from 'react';
 import doorCatalogProducts from '../../doorCatalogProducts.json';
 
@@ -168,7 +169,7 @@ function CatalogLeadForm({
       const response = await fetch(`${apiBase}/api/leads`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, phone, message, sourceTitle: topic })
+        body: JSON.stringify({ name, phone, message, sourceTitle: topic, consent: readConsent(event) })
       });
       if (!response.ok) throw new Error('Не удалось отправить заявку. Попробуйте ещё раз.');
       setDone(true);

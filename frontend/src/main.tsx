@@ -11,6 +11,8 @@ import { MortgageCalculatorPage } from './MortgageCalculatorPage';
 import { LESNOE_OZERO_PHASES, type LesnoeOzeroPlot } from './lesnoeOzeroPlots';
 import { GiftOffer, PortfolioAlbum, PriceAnnotations, PRICE_NOTICE } from './SiteEnhancements';
 import { GiftQuiz } from './GiftQuiz';
+import { CookieNotice, PrivacyConsent, hasAnalyticsConsent, readConsent } from './Legal';
+import policyHtml from './legal-policy.html?raw';
 
 type HouseProject = {
   id: string;
@@ -99,6 +101,7 @@ type Lead = {
   message: string;
   projectId?: string;
   sourceTitle?: string;
+  consent?: { personalData: string; version: string; mailing: string | null };
   createdAt: string;
 };
 
@@ -1920,17 +1923,6 @@ function resolveMediaUrl(url?: string) {
 }
 
 
-function PrivacyConsent() {
-  return (
-    <label className="privacy-consent">
-      <input type="checkbox" required />
-      <span>
-        Я ознакомлен(а) с <a href="/privacy-policy" target="_blank" rel="noreferrer">политикой конфиденциальности</a> и даю согласие на обработку персональных данных.
-      </span>
-    </label>
-  );
-}
-
 function CallbackModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [phone, setPhone] = useState('');
   const [status, setStatus] = useState('');
@@ -1950,6 +1942,7 @@ function CallbackModal({ open, onClose }: { open: boolean; onClose: () => void }
           phone,
           email: '',
           message: 'Заказ звонка из шапки сайта',
+          consent: readConsent(event),
           sourceTitle: 'Заказать звонок — шапка сайта'
         })
       });
@@ -1985,7 +1978,7 @@ function CallbackModal({ open, onClose }: { open: boolean; onClose: () => void }
                   required
                 />
               </label>
-              <PrivacyConsent />
+              <PrivacyConsent generic />
               <button type="submit">Перезвоните мне</button>
             </form>
             {status ? <p>{status}</p> : null}
@@ -2008,8 +2001,9 @@ function PromoLeadModal({
   title,
   promoText,
   messagePrefix,
-  sourceTitle
-}: { open: boolean; onClose: () => void; title: string; promoText: string; messagePrefix: string; sourceTitle?: string }) {
+  sourceTitle,
+  consentDocument
+}: { open: boolean; onClose: () => void; title: string; promoText: string; messagePrefix: string; sourceTitle?: string; consentDocument?: number }) {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [status, setStatus] = useState('');
@@ -2019,7 +2013,7 @@ function PromoLeadModal({
     window.addEventListener('keydown', escape);
     return () => window.removeEventListener('keydown', escape);
   }, [open, onClose]);
-  if (messagePrefix.includes('10 соток')) return <GiftQuiz open={open} onClose={onClose} apiBase={API_BASE} formatPhone={formatPhoneMask} Consent={PrivacyConsent} />;
+  if (messagePrefix.includes('10 соток')) return <GiftQuiz open={open} onClose={onClose} apiBase={API_BASE} formatPhone={formatPhoneMask} />;
   if (!open) return null;
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -2029,7 +2023,7 @@ function PromoLeadModal({
       const res = await fetch(`${API_BASE}/api/leads`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, phone, message, sourceTitle: sourceTitle || title })
+        body: JSON.stringify({ name, phone, message, sourceTitle: sourceTitle || title, consent: readConsent(event) })
       });
       if (!res.ok) throw new Error('bad');
       setStatus('Спасибо! Заявка отправлена.');
@@ -2057,7 +2051,7 @@ function PromoLeadModal({
               required
             />
           </label>
-          <PrivacyConsent />
+          <PrivacyConsent document={consentDocument} />
           <button type="submit">Отправить заявку</button>
         </form>
         {status ? <p>{status}</p> : null}
@@ -2228,7 +2222,8 @@ function PublicPage() {
           email,
           message,
           projectId,
-          sourceTitle: 'Форма: стать клиентом'
+          sourceTitle: 'Форма: стать клиентом',
+          consent: readConsent(event)
         })
       });
 
@@ -2507,7 +2502,7 @@ function PublicPage() {
               Сообщение
               <textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={5} />
             </label>
-            <PrivacyConsent />
+            <PrivacyConsent document={2} />
             <button type="submit" className="lead-submit">✉ ОТПРАВИТЬ ДАННЫЕ</button>
             {status ? <p className="status">{status}</p> : null}
           </form>
@@ -2530,6 +2525,7 @@ function PublicPage() {
         title={requestProject ? `Заявка: ${requestProject.title}` : 'Заявка'}
         promoText="🎁 Проект дома в подарок"
         messagePrefix={requestProject ? `Заявка на просчет дома: ${requestProject.title}` : ''}
+        consentDocument={1}
         sourceTitle={requestProject ? `Проект дома: ${requestProject.title}` : 'Заявка на просчет дома'}
       />
     </div>
@@ -2546,7 +2542,6 @@ function InternalTextBlock({ title, content }: { title: string; content: string 
     <section className="internal-body">
       <div className="container">
         <Breadcrumbs items={["Главная", title]} />
-        <h1>{title}</h1>
         <div className="internal-text-box">
           <p>{content}</p>
         </div>
@@ -2727,47 +2722,25 @@ function AboutPage() {
 }
 
 function PrivacyPolicyPage() {
+  const title = 'Политика обработки персональных данных ООО «Евтения»';
   useEffect(() => {
-    document.title = 'Политика конфиденциальности — Evtenia';
-  }, []);
+    document.title = title;
+    const section = window.location.hash.slice(1);
+    if (section) document.getElementById(section)?.scrollIntoView();
+  }, [title]);
 
-  return (
-    <div>
-      <InternalHeader />
-      <section className="internal-body">
-        <div className="container">
-          <Breadcrumbs items={["Главная", "Политика конфиденциальности"]} />
-          <h1>Политика конфиденциальности</h1>
-          <div className="internal-text-box privacy-policy-box">
-            <p>
-              Настоящая политика определяет порядок обработки и защиты персональных данных пользователей сайта.
-              Оставляя заявку на сайте, вы соглашаетесь на обработку персональных данных в целях обратной связи,
-              консультации и подготовки коммерческого предложения.
-            </p>
-            <p>
-              Мы можем обрабатывать следующие данные: имя, номер телефона, электронную почту и иную информацию,
-              которую вы добровольно указываете в формах обратного звонка и заявок.
-            </p>
-            <p>
-              Обработка данных осуществляется законно, добросовестно и только в объеме, необходимом для достижения
-              указанных целей. Данные не передаются третьим лицам, за исключением случаев, предусмотренных
-              законодательством Российской Федерации.
-            </p>
-            <p>
-              Вы вправе запросить уточнение, блокировку или удаление ваших персональных данных, направив обращение
-              по контактам, указанным на странице «Контакты».
-            </p>
-            <p>
-              Оператор персональных данных: ООО «Евтения». ИНН: 5836696238. ОГРН: 1215800005442.
-            </p>
-          </div>
-        </div>
-      </section>
-      <SiteFooter />
-    </div>
-  );
+  return <>
+    <InternalHeader />
+    <main className="internal-body">
+      <div className="container">
+        <Breadcrumbs items={['Главная', 'Политика обработки персональных данных']} />
+        <div className="internal-text-box privacy-policy-box" dangerouslySetInnerHTML={{ __html: policyHtml }} />
+        <p><a download href="/legal/privacy-policy.docx">Скачать документ Word</a></p>
+      </div>
+    </main>
+    <SiteFooter />
+  </>;
 }
-
 
 function SiteFooter() {
   const currentYear = new Date().getFullYear();
@@ -2782,7 +2755,7 @@ function SiteFooter() {
             <a href="/about">О компании</a>
             <a href="/contacts">Контакты</a>
             <a href="/portfolio">Портфолио</a>
-            <a href="/privacy-policy">Политика конфиденциальности</a>
+            <a href="/privacy-policy">Политика обработки персональных данных</a>
           </div>
           <div className="footer-columns">
             <div><h4>Проекты домов</h4><a href="/projects?type=Модульные">Модульные</a><a href="/projects?type=Каркасные">Каркасные</a><a href="/projects?type=Из%20газобетона">Из газобетона</a></div>
@@ -3167,6 +3140,7 @@ function CatalogPage({ category, sectionTitle }: { category: 'house' | 'bath'; s
         title={requestProject ? `Заявка: ${requestProject.title}` : 'Заявка'}
         promoText={isBathCatalog ? 'Получите ориентировочный расчёт бани' : '🎁 Проект дома в подарок'}
         messagePrefix={requestProject ? `Заявка на расчёт ${requestProject.category === 'bath' ? 'бани' : 'дома'}: ${requestProject.title}` : ''}
+        consentDocument={isBathCatalog ? 4 : 1}
         sourceTitle={requestProject ? `Проект ${requestProject.category === 'bath' ? 'бани' : 'дома'}: ${requestProject.title}` : `Заявка на расчёт ${isBathCatalog ? 'бани' : 'дома'}`}
       />
     </div>
@@ -3343,7 +3317,7 @@ function LandDetailPage() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }} />
     </main>
     <SiteFooter />
-    <PromoLeadModal open={Boolean(activeLand)} onClose={() => setActiveLand(null)} title="Заявка на участок" promoText={`${land.area}, ${land.district}, ${land.price}`} messagePrefix={`Заявка на участок ${land.id}`} sourceTitle={`Земельный участок: ${land.id}`} />
+    <PromoLeadModal open={Boolean(activeLand)} onClose={() => setActiveLand(null)} title="Заявка на участок" promoText={`${land.area}, ${land.district}, ${land.price}`} messagePrefix={`Заявка на участок ${land.id}`} consentDocument={7} sourceTitle={`Земельный участок: ${land.id}`} />
   </>;
 }
 
@@ -3431,6 +3405,7 @@ function LandsPage() {
   const submitSellLand = async (event: FormEvent) => {
     event.preventDefault();
     if (sellerSubmitting) return;
+    const consent = readConsent(event);
     setSellerSubmitting(true);
     setSellerStatus('Подготавливаем фотографии...');
     try {
@@ -3444,6 +3419,7 @@ function LandsPage() {
         method: 'POST',
         body: (() => {
           const formData = new FormData();
+          formData.append('consent', JSON.stringify(consent));
           formData.append('sellerName', sellerName);
           formData.append('sellerPhone', sellerPhone);
           formData.append('cadastralNumber', sellerCadastralNumber);
@@ -3626,6 +3602,7 @@ function LandsPage() {
         title={activeLand ? `Заявка на участок ${activeLand.cadastralNumber}` : 'Подобрать участок'}
         promoText={activeLand ? `Участок ${activeLand.area}, ${activeLand.district}, ${activeLand.price}` : 'Подберём варианты под ваш бюджет и задачу'}
         messagePrefix={activeLand ? `Заявка на участок ${activeLand.cadastralNumber}` : 'Заявка на персональный подбор участка'}
+        consentDocument={activeLand ? 7 : 8}
         sourceTitle={activeLand ? `Земельный участок: ${activeLand.cadastralNumber}` : 'Персональный подбор участка'}
       />
       {openSellLand ? (
@@ -3661,7 +3638,7 @@ function LandsPage() {
               <label>Карта: ссылка<input value={sellerMapUrl} onChange={(e) => setSellerMapUrl(e.target.value)} /></label>
               <label>Фото участка<input type="file" multiple accept="image/jpeg,image/png,image/webp" onChange={(e) => setSellerPhotos(Array.from(e.target.files || []))} required /></label>
               {sellerPhotos.length ? <small>Выбрано фото: {sellerPhotos.length} из {SELL_LAND_MAX_PHOTOS}</small> : <small>До {SELL_LAND_MAX_PHOTOS} фото в формате JPG, PNG или WebP.</small>}
-              <PrivacyConsent />
+              <PrivacyConsent document={9} />
               <button type="submit" disabled={sellerSubmitting}>{sellerSubmitting ? 'Отправляем...' : 'Отправить заявку'}</button>
               {sellerStatus ? <small className="sell-land-status" role="status" aria-live="polite">{sellerStatus}</small> : null}
             </form>
@@ -3849,10 +3826,23 @@ function ProjectDetailPage() {
         title={`Заявка: ${project.title}`}
         promoText={isBathProject ? 'Предварительно рассчитаем баню для вашего участка' : '🎁 Проект дома в подарок'}
         messagePrefix={`Заявка на расчёт ${isBathProject ? 'бани' : 'дома'}: ${project.title}`}
+        consentDocument={isBathProject ? 4 : 1}
         sourceTitle={`Проект ${isBathProject ? 'бани' : 'дома'}: ${project.title}`}
       />
     </div>
   );
+}
+
+function OfficeMap({ url }: { url: string }) {
+  const [allowed, setAllowed] = useState(hasAnalyticsConsent);
+  useEffect(() => {
+    const update = () => setAllowed(hasAnalyticsConsent());
+    window.addEventListener('evtenia:analytics-consent', update);
+    return () => window.removeEventListener('evtenia:analytics-consent', update);
+  }, []);
+  return allowed
+    ? <iframe title="Карта офиса Evtenia" src={url} loading="lazy" allowFullScreen />
+    : <a href={url} target="_blank" rel="noopener noreferrer">Открыть карту офиса в Яндекс Картах</a>;
 }
 
 function ContactsPage() {
@@ -3900,12 +3890,7 @@ function ContactsPage() {
               </div>
             </div>
             <div className="contacts-map-wrap">
-              <iframe
-                title="Карта офиса Evtenia"
-                src="https://yandex.ru/map-widget/v1/?text=%D0%9F%D0%B5%D0%BD%D0%B7%D0%B0%2C%20%D0%93%D0%BE%D0%B3%D0%BE%D0%BB%D1%8F%2041"
-                loading="lazy"
-                allowFullScreen
-              />
+              <OfficeMap url="https://yandex.ru/map-widget/v1/?text=%D0%9F%D0%B5%D0%BD%D0%B7%D0%B0%2C%20%D0%93%D0%BE%D0%B3%D0%BE%D0%BB%D1%8F%2041" />
             </div>
           </div>
         </div>
@@ -4055,7 +4040,7 @@ function DesignPage() {
       const response = await fetch(`${API_BASE}/api/leads`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, phone, email, message, sourceTitle: 'Проектирование' })
+        body: JSON.stringify({ name, phone, email, message, sourceTitle: 'Проектирование', consent: readConsent(event) })
       });
       if (!response.ok) {
         throw new Error('bad response');
@@ -4122,7 +4107,7 @@ function DesignPage() {
                 <label>E-mail<input value={email} onChange={(e) => setEmail(e.target.value)} /></label>
               </div>
               <label>Сообщение<textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={5} /></label>
-              <PrivacyConsent />
+              <PrivacyConsent document={11} />
               <button type="submit">✉ ОТПРАВИТЬ ДАННЫЕ</button>
               {status ? <p className="status">{status}</p> : null}
             </form>
@@ -4258,6 +4243,7 @@ function SubsectionPage({ pageSlug, sectionTitle, pageTitle, text, isHtml = fals
           name,
           phone,
           message: [`Заявка на ${isFurniture ? `мебель${furnitureCategory ? ` · ${furnitureCategory.title.toLocaleLowerCase('ru-RU')}` : ''} · ${pageTitle}` : `услугу: ${pageTitle}`}.`, requestMessage.trim()].filter(Boolean).join(' '),
+          consent: readConsent(event),
           sourceTitle: isFurniture ? `Мебель: ${pageTitle}` : `Услуга: ${pageTitle}`
         })
       });
@@ -6067,6 +6053,7 @@ function AdminPage() {
                   <strong>{lead.name} — {lead.phone}</strong>
                   {lead.sourceTitle ? <small className="admin-lead-source">{lead.sourceTitle}</small> : null}
                   <p>{lead.message || 'Без комментария'}</p>
+                  {lead.consent ? <small>Обработка персональных данных: {lead.consent.personalData === 'general' ? 'согласие получено' : `согласие №${lead.consent.personalData}`}. Рассылка: {lead.consent.mailing ? `согласие №${lead.consent.mailing}` : 'согласие не получено'}.</small> : null}
                 </div>
                 <small>{new Date(lead.createdAt).toLocaleString('ru-RU')}</small>
               </div>
@@ -6081,31 +6068,6 @@ function AdminPage() {
   );
 }
 
-
-function CookieNotice() {
-  const [accepted, setAccepted] = useState(false);
-
-  useEffect(() => {
-    setAccepted(localStorage.getItem('cookie-consent-v1') === 'accepted');
-  }, []);
-
-  if (accepted) return null;
-
-  return (
-    <div className="cookie-notice" role="dialog" aria-live="polite">
-      <p>Мы используем cookie для корректной работы сайта и аналитики. Продолжая пользоваться сайтом, вы соглашаетесь с их использованием.</p>
-      <button
-        type="button"
-        onClick={() => {
-          localStorage.setItem('cookie-consent-v1', 'accepted');
-          setAccepted(true);
-        }}
-      >
-        Принять
-      </button>
-    </div>
-  );
-}
 
 function AppLayout({ children }: { children: ReactNode }) {
   const [showToTop, setShowToTop] = useState(false);

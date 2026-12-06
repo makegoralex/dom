@@ -1,0 +1,51 @@
+﻿.legal-consents {
+  display: grid;
+  gap: .55rem;
+  grid-column: 1 / -1;
+}
+
+.legal-consents .privacy-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: .55rem;
+  margin: 0;
+  font-size: .85rem;
+  line-height: 1.4;
+}
+
+.legal-consents .privacy-consent input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 1rem;
+  height: 1rem;
+  margin: .15rem 0 0;
+}
+
+.legal-consents a, .cookie-notice a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.cookie-notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.cookie-notice-actions button:last-child {
+  background: #394659;
+}
+
+.privacy-policy-box {
+  overflow-wrap: anywhere;
+}
+
+.privacy-policy-box table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.privacy-policy-box td {
+  border: 1px solid #c7c7c7;
+  padding: .5rem;
+  vertical-align: top;
+}

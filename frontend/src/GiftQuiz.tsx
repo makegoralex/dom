@@ -1,4 +1,5 @@
-import { type ComponentType, type FormEvent, useEffect, useId, useRef, useState } from 'react';
+import { PrivacyConsent, readConsent } from './Legal';
+import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 
 const QUESTIONS = [
   { title: 'Какой дом вы планируете?', hint: 'Подберём направление, с которого удобно начать.', label: 'Тип дома', options: ['Модульный', 'Каркасный', 'Из газобетона', 'Пока выбираю'] },
@@ -6,7 +7,7 @@ const QUESTIONS = [
   { title: 'Когда хотите начать строительство?', hint: 'Это поможет обсудить подходящий график и доступные участки.', label: 'Начало строительства', options: ['В ближайшие 3 месяца', 'Через 3–6 месяцев', 'Позже, в течение года', 'Пока изучаю варианты'] }
 ];
 
-export function GiftQuiz({ open, onClose, apiBase, formatPhone, Consent }: { open: boolean; onClose: () => void; apiBase: string; formatPhone: (value: string) => string; Consent: ComponentType }) {
+export function GiftQuiz({ open, onClose, apiBase, formatPhone }: { open: boolean; onClose: () => void; apiBase: string; formatPhone: (value: string) => string }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const titleId = useId();
@@ -35,7 +36,7 @@ export function GiftQuiz({ open, onClose, apiBase, formatPhone, Consent }: { ope
     setStatus('sending');
     try {
       const message = ['Заявка по акции: 10 соток в подарок при строительстве дома.', ...QUESTIONS.map((question, index) => `${question.label}: ${answers[index]}`), 'Просьба уточнить доступные участки и условия акции.'].join('\n');
-      const response = await fetch(`${apiBase}/api/leads`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name.trim(), phone, message, sourceTitle: 'Квиз: 10 соток в подарок' }) });
+      const response = await fetch(`${apiBase}/api/leads`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name.trim(), phone, message, sourceTitle: 'Квиз: 10 соток в подарок', consent: readConsent(event) }) });
       if (!response.ok) throw new Error('request failed');
       setStatus('success');
     } catch { setStatus('error'); } finally { sending.current = false; }
@@ -59,7 +60,7 @@ export function GiftQuiz({ open, onClose, apiBase, formatPhone, Consent }: { ope
             <div className="gift-quiz-summary">{answers.map((answer, index) => <span key={index}>{answer}</span>)}</div>
             <label>Как к вам обращаться<input autoComplete="name" placeholder="Ваше имя" required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} /></label>
             <label>Номер телефона<input autoComplete="tel" type="tel" inputMode="tel" placeholder="+7 (___) ___-__-__" required pattern="\+7 \([0-9]{3}\) [0-9]{3}-[0-9]{2}-[0-9]{2}" title="Укажите полный номер: +7 (999) 123-45-67" value={phone} onChange={(event) => setPhone(formatPhone(event.target.value))} /></label>
-            <Consent />
+            <PrivacyConsent document={3} />
             <div className="gift-quiz-actions"><button type="button" className="gift-quiz-back" disabled={status === 'sending'} onClick={() => { setStep(2); setStatus('idle'); }}>← Назад</button><button type="submit" className="gift-quiz-next" disabled={status === 'sending'}>{status === 'sending' ? 'Отправляем…' : 'Обсудить дом и подарок →'}</button></div>
             {status === 'error' ? <p className="gift-quiz-error" role="alert">Не удалось отправить заявку. Ваши ответы сохранены — попробуйте ещё раз.</p> : null}
             <p className="gift-quiz-footnote">Заявка на консультацию не обязывает заключать договор.</p>

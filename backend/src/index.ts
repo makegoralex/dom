@@ -40,6 +40,29 @@ interface HouseProject {
   isIllustrative?: boolean;
 }
 
+interface LeadConsent {
+  version: string;
+  personalData: string;
+  mailing: '1' | '2' | null;
+}
+
+function readLeadConsent(input: unknown): LeadConsent | undefined {
+  if (typeof input === 'string') {
+    try { input = JSON.parse(input); } catch { return; }
+  }
+  if (!input || typeof input !== 'object') return;
+  const consent = input as Record<string, unknown>;
+  if (consent.version !== '2026-10-29' || typeof consent.personalData !== 'string'
+      || !/^(general|[1-9]|[12][0-9]|3[0-4])$/.test(consent.personalData)) return;
+  const mailing = consent.personalData === 'general' ? null
+    : consent.personalData === '2' || consent.personalData === '11' ? '2' : '1';
+  return {
+    version: consent.version,
+    personalData: consent.personalData,
+    mailing: consent.mailing === mailing ? mailing : null
+  };
+}
+
 interface Lead {
   id: string;
   name: string;
@@ -52,6 +75,7 @@ interface Lead {
   crmRequestId?: number;
   crmSyncedAt?: string;
   crmSyncError?: string;
+  consent?: LeadConsent;
 }
 
 interface LandPlot {
@@ -1220,7 +1244,9 @@ app.post('/api/crm/realty-submissions', crmSubmissionAuthMiddleware, (req, res) 
 });
 app.get('/api/lesnoe-ozero/plots', (_req, res) => res.json(readData().lesnoeOzeroPlots));
 app.post('/api/land-submissions', upload.array('images', 20), async (req, res) => {
-  const { sellerName, sellerPhone, cadastralNumber, area, price, district, description, mapUrl } = req.body as Record<string, string>;
+  const { sellerName, sellerPhone, cadastralNumber, area, price, district, description, mapUrl, consent: submittedConsent } = req.body as Record<string, string>;
+  const consent = readLeadConsent(submittedConsent);
+  if (submittedConsent !== undefined && consent?.personalData !== '9') return res.status(400).json({ message: 'Подтвердите согласие на обработку персональных данных и условия политики' });
   if (!sellerName || !sellerPhone || !cadastralNumber || !area || !price || !district || !description) {
     return res.status(400).json({ message: 'Заполните все обязательные поля участка' });
   }
@@ -1262,6 +1288,7 @@ app.post('/api/land-submissions', upload.array('images', 20), async (req, res) =
       phone: sellerPhone,
       message: `Новый участок ожидает модерации в админке: ${req.protocol}://${req.get('host')}${ADMIN_PATH}. Кадастровый номер: ${cadastralNumber}. Площадь: ${area}. Район: ${district}. Цена: ${price}. Описание: ${description}`,
       sourceTitle: `Участок на модерацию: ${cadastralNumber}`,
+      consent,
       createdAt: pendingLand.createdAt
     });
     writeData(data);
@@ -1414,10 +1441,12 @@ app.get('/api/menu-order', (_req, res) => res.json({ order: readData().menuOrder
 app.get('/api/site-settings', (_req, res) => res.json(readData().siteSettings));
 
 app.post('/api/leads', async (req, res) => {
-  const { name, phone, email, message, projectId, sourceTitle } = req.body as Partial<Lead>;
+  const { name, phone, email, message, projectId, sourceTitle, consent: submittedConsent } = req.body as Partial<Lead>;
+  const consent = readLeadConsent(submittedConsent);
+  if (submittedConsent !== undefined && !consent) return res.status(400).json({ message: 'Подтвердите согласие на обработку персональных данных и условия политики' });
   if (!name || !phone) return res.status(400).json({ message: 'Укажите имя и телефон' });
   const data = readData();
-  const lead: Lead = { id: `lead_${Date.now()}`, name, phone, email: email || '', message: message || '', projectId, sourceTitle: sourceTitle || '', createdAt: new Date().toISOString(), crmSyncError: 'pending' };
+  const lead: Lead = { id: `lead_${Date.now()}`, name, phone, email: email || '', message: message || '', projectId, sourceTitle: sourceTitle || '', createdAt: new Date().toISOString(), crmSyncError: 'pending', consent };
   const leadSourceTitle = getLeadSourceTitle(lead, data);
   data.leads.unshift(lead);
   writeData(data);
@@ -2594,7 +2623,7 @@ if (fs.existsSync(FRONTEND_DIST)) {
       '/journal': { title: 'Журнал о строительстве и загородной жизни — Evtenia', description: 'Практические статьи о строительстве домов, выборе проектов, фундаментах, инженерных системах, отделке и загородной жизни в Пензенской области.' },
       '/contacts': { title: 'Контакты Evtenia — строительство домов в Пензе', description: `Свяжитесь с Evtenia в Пензе: ${DEFAULT_CONTACTS.contactPhone}. Обсудим строительство дома, проект, услуги и ориентировочную смету.` },
       '/portfolio': { title: 'Портфолио домов и объектов Evtenia — Пенза', description: 'Примеры проектов и выполненных работ Evtenia в Пензе и Пензенской области. Посмотрите решения и обсудите подходящий вариант с командой.' },
-      '/privacy-policy': { title: 'Политика конфиденциальности — Evtenia', description: 'Информация об обработке персональных данных пользователей сайта Evtenia.' },
+      '/privacy-policy': { title: 'Политика обработки персональных данных ООО «Евтения»', description: 'Информация об обработке персональных данных пользователей сайта Evtenia.' },
       '/mortgage-calculator': { title: 'Ипотечный калькулятор на дом — рассчитать платёж | Evtenia', description: 'Рассчитайте ориентировочный ипотечный платёж на строительство или покупку дома. Условия зависят от банка, программы и параметров заявки.' },
   '/furniture': { title: 'Мебель в Пензе — кухни, спальни и гостиные | Evtenia', description: 'Подбор мебели для дома в Пензе и области: кухни, спальни, гостиные, обеденные группы и кабинеты. Поможем сверить размеры, комплектацию, цену и сроки.' }
     };

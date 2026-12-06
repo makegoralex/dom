@@ -1,3 +1,4 @@
+import { readConsent } from './Legal';
 import { ComponentType, FormEvent, useEffect, useState } from 'react';
 import { MortgageCalculation, MortgageCalculator } from './MortgageCalculator';
 
@@ -41,6 +42,7 @@ export function MortgageCalculatorPage({ Header, Footer, PrivacyConsent, apiBase
           phone,
           email: '',
           sourceTitle: 'Ипотечный калькулятор',
+          consent: readConsent(event),
           message: [
             'Запрос точного расчёта ипотеки.',
             `Стоимость: ${money(calculation.propertyPrice)}.`,

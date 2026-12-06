@@ -1,3 +1,4 @@
+import { hasAnalyticsConsent, readConsent } from './Legal';
 import { ComponentType, FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import {
   formatSotka,
@@ -100,6 +101,7 @@ function projectImageUrl(value: string) {
 }
 
 function emitAnalytics(name: string, detail: Record<string, unknown> = {}) {
+  if (!hasAnalyticsConsent()) return;
   window.dispatchEvent(new CustomEvent('evtenia:analytics', { detail: { name, ...detail } }));
 }
 
@@ -126,10 +128,10 @@ function LeadForm({
     setStatus('Отправка...');
     try {
       const query = new URLSearchParams(window.location.search);
-      const utm = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term']
+      const utm = hasAnalyticsConsent() ? ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term']
         .map((key) => query.get(key) ? `${key}=${query.get(key)}` : '')
         .filter(Boolean)
-        .join(', ');
+        .join(', ') : '';
       const message = [
         messagePrefix,
         comment.trim() ? `Комментарий: ${comment.trim()}` : '',
@@ -143,7 +145,8 @@ function LeadForm({
           phone,
           email: '',
           message,
-          sourceTitle
+          sourceTitle,
+          consent: readConsent(event)
         })
       });
       if (!response.ok) throw new Error('lead request failed');
