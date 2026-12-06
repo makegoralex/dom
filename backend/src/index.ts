@@ -1306,7 +1306,9 @@ app.post('/api/land-submissions', upload.array('images', 20), async (req, res) =
   }
 });
 app.post('/api/home-submissions', upload.array('images', 20), async (req, res) => {
-  const { sellerName, sellerPhone, title, marketType, area, landArea, price, district, address, floors, bedrooms, yearBuilt, description } = req.body as Record<string, string>;
+  const { sellerName, sellerPhone, title, marketType, area, landArea, price, district, address, floors, bedrooms, yearBuilt, description, consent: submittedConsent } = req.body as Record<string, string>;
+  const consent = readLeadConsent(submittedConsent);
+  if (submittedConsent !== undefined && consent?.personalData !== 'general') return res.status(400).json({ message: 'Подтвердите согласие на обработку персональных данных и условия политики' });
   if (!sellerName || !sellerPhone || !title || !area || !landArea || !price || !district || !address || !description) {
     return res.status(400).json({ message: 'Заполните все обязательные поля дома' });
   }
@@ -1336,6 +1338,7 @@ app.post('/api/home-submissions', upload.array('images', 20), async (req, res) =
       phone: sellerPhone,
       message: `Новый дом ожидает модерации в админке: ${req.protocol}://${req.get('host')}${ADMIN_PATH}. ${title}, ${area}, ${district}, ${price}. Адрес: ${address}.`,
       sourceTitle: `Дом на модерацию: ${title}`,
+      consent,
       createdAt: pendingHome.createdAt
     };
     data.leads.unshift(lead);

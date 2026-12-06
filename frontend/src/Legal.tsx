@@ -22,7 +22,6 @@ function documentForPath() {
   if (page === 'furniture') return 10;
   if (page === 'design') return 11;
   if (page === 'mortgage-calculator') return 22;
-  if (page === 'lands' && section === 'lesnoe-ozero') return 34;
 }
 
 export function PrivacyConsent({ document: explicitDocument, generic = false }: { document?: number; generic?: boolean } = {}) {

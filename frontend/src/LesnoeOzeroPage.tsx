@@ -1,4 +1,4 @@
-import { hasAnalyticsConsent, readConsent } from './Legal';
+import { hasAnalyticsConsent, readConsent, PrivacyConsent as LegalConsent } from './Legal';
 import { ComponentType, FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import {
   formatSotka,
@@ -103,6 +103,10 @@ function projectImageUrl(value: string) {
 function emitAnalytics(name: string, detail: Record<string, unknown> = {}) {
   if (!hasAnalyticsConsent()) return;
   window.dispatchEvent(new CustomEvent('evtenia:analytics', { detail: { name, ...detail } }));
+}
+
+function ViewingConsent() {
+  return <LegalConsent document={34} />;
 }
 
 function LeadForm({
@@ -241,7 +245,7 @@ function LeadDialog({
         <LeadForm
           apiBase={apiBase}
           formatPhone={formatPhone}
-          PrivacyConsent={PrivacyConsent}
+          PrivacyConsent={interest === 'Записаться на просмотр' || interest.startsWith('Участок №') ? ViewingConsent : PrivacyConsent}
           sourceTitle={`Лесное озеро: ${interest}`}
           messagePrefix={`Заявка со спецстраницы ЖК «Лесное озеро». Интерес: ${interest}.`}
           submitLabel="Отправить заявку"
@@ -564,7 +568,7 @@ export function LesnoeOzeroPage({ Header, Footer, PrivacyConsent, apiBase, forma
         >
           <div className="container lo-final-grid">
             <div><p className="lo-eyebrow">Эксклюзивные продажи</p><h2>Увидеть «Лесное озеро» лучше вживую</h2><p>Оставьте телефон — менеджер Evtenia расскажет об актуальных участках и согласует удобное время просмотра.</p></div>
-            <div className="lo-final-form"><h3>Записаться на просмотр</h3><LeadForm apiBase={apiBase} formatPhone={formatPhone} PrivacyConsent={PrivacyConsent} sourceTitle="Лесное озеро: финальная форма" messagePrefix="Запись на просмотр ЖК «Лесное озеро»." includeComment /></div>
+            <div className="lo-final-form"><h3>Записаться на просмотр</h3><LeadForm apiBase={apiBase} formatPhone={formatPhone} PrivacyConsent={ViewingConsent} sourceTitle="Лесное озеро: финальная форма" messagePrefix="Запись на просмотр ЖК «Лесное озеро»." includeComment /></div>
           </div>
         </section>
       </main>
