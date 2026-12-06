@@ -2542,6 +2542,7 @@ function InternalTextBlock({ title, content }: { title: string; content: string 
     <section className="internal-body">
       <div className="container">
         <Breadcrumbs items={["Главная", title]} />
+        <h1>{title}</h1>
         <div className="internal-text-box">
           <p>{content}</p>
         </div>
